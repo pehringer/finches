@@ -84,7 +84,7 @@ func (i *individual) mutate(donor *individual) {
 		i.constants[m] = rand.Float64()* 200.0 - 100.0
 	case 2:
 		m := rand.Intn(len(i.instructions))
-		i.instructions[m] ^= 1 << rand.Intn(15)
+		i.instructions[m] ^= 1 << rand.Intn(18)
 	case 3:
 		body := []int{rand.Int()}
 		m := rand.Intn(len(i.instructions))
