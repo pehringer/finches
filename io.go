@@ -64,7 +64,6 @@ package main
 
 import "os"
 import "fmt"
-import "math"
 import "strconv"
 
 var r = [16]float64{
@@ -86,18 +85,14 @@ var r = [16]float64{
   %v,
 }
 
-func mix(x, y, w float64) float64 {
-  if w >= 1.0 {
-    return y
-  }
+func WMOV(dst, w, src float64) float64 {
   if w <= 0.0 {
-    return x
+    return dst
   }
-  return (1.0 - w) * x + w * y
-}
-
-func sig(x, y float64) float64 {
-  return 1.0 / (1.0 + math.Exp(x - y))
+  if w >= 1.0 {
+    return src
+  }
+  return (1.0 - w) * dst + w * src
 }
 
 func main() {
@@ -114,25 +109,18 @@ func write(path string, inputs int, constants []float64, instructions []int) err
 	for i := range instructions {
 		second := fmt.Sprintf("r[%d]", instructions[i] >> secondShift & secondMask)
 		first := fmt.Sprintf("r[%d]", instructions[i] >> firstShift & firstMask)
+		weight := fmt.Sprintf("r[%d]", instructions[i] >> weightShift & weightMask)
 		result := fmt.Sprintf("r[%d]", instructions[i] >> resultShift & resultMask)
 		opcode := instructions[i] & opcodeMask
 		switch opcode {
 		case opcodeADD:
-			code += fmt.Sprintf("    %s = %s + %s\n", result, first, second)
+			code += fmt.Sprintf("    %s = WMOV(%s, %s, %s + %s)\n", result, result, weight, first, second)
 		case opcodeSUB:
-			code += fmt.Sprintf("    %s = %s - %s\n", result, first, second)
+			code += fmt.Sprintf("    %s = WMOV(%s, %s, %s - %s)\n", result, result, weight, first, second)
 		case opcodeMUL:
-			code += fmt.Sprintf("    %s = %s * %s\n", result, first, second)
+			code += fmt.Sprintf("    %s = WMOV(%s, %s, %s * %s)\n", result, result, weight, first, second)
 		case opcodeDIV:
-			code += fmt.Sprintf("    %s = %s / %s\n", result, first, second)
-		case opcodeMAX:
-			code += fmt.Sprintf("    %s = math.Max(%s, %s)\n", result, first, second)
-		case opcodeMIN:
-			code += fmt.Sprintf("    %s = math.Min(%s, %s)\n", result, first, second)
-		case opcodeMIX:
-			code += fmt.Sprintf("    %s = mix(%s, %s, %s)\n", result, result, first, second)
-		case opcodeSIG:
-			code += fmt.Sprintf("    %s = sig(%s, %s)\n",  result, first, second)
+			code += fmt.Sprintf("    %s = WMOV(%s, %s, %s / %s)\n", result, result, weight, first, second)
 		}
 	}
 	program := fmt.Sprintf(programFormat,

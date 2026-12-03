@@ -122,55 +122,43 @@ Finches, however, **employs branchless programming techniques for its control fl
 This approach integrates control flow directly into computations.
 By avoiding explicit branching, LGP can incrementally evolve conditional flow logic through symbolic regression, resulting in a significantly smoother solution landscape.
 
-Furthermore, this ISA **only contains smooth continuous functions for selection logic** (maximum, minimum, mix, sig).
+Furthermore, this ISA **only contains smooth continuous functions for selection logic** (WMOV).
 This design choice provides a more incremental and continuous path for forming control flow logic when compared to all-or-nothing boolean operations (like AND, OR, NOT), further contributing to a smoother solution landscape.
 
-Finally, the **inclusion of inverse operations** (addition and subtraction, multiplication and division, minimum and maximum) creates a more uniform and balanced search space.
+Finally, the **inclusion of inverse operations** (addition and subtraction, multiplication and division) creates a more uniform and balanced search space.
 This allows instructions to be effectively "undone" or counteracted, which further contributes to a smoother solution landscape and enhances finches ability to explore.
 
-These design choices, including the **compact uniform 15-bit instruction format** (where all bit combinations map to valid instructions), collectively contribute to a significantly reduced search space for LGP to explore.
+These design choices, including the **compact uniform 18-bit instruction format** (where all bit combinations map to valid instructions), collectively contribute to a significantly reduced search space for LGP to explore.
 By constraining these architectural dimensions, finches can more efficiently navigate the solution landscape, making the evolutionary process faster.
 
 ### Instruction Format:
 
-|OPCODE |RESULT|FIRST|SECOND|
-|-------|------|-----|------|
-|[14-12]|[11-8]|[7-4]|[3-0] |
+|OPCODE |RESULT |WEIGHT|FIRST|SECOND|
+|-------|-------|------|-----|------|
+|[17-16]|[15-12]|[11-8]|[7-4]|[3-0] |
 
 ### Instruction Set:
 
 **NOTE:** Instructions return NaN (Not a Number) or Inf (Infinity) for invalid operands.
 This allows for continued program execution instead of program termination.
 
-**NOTE:** Constants are preloaded into the registers before program execution.
+**NOTE:** Constants are preloaded into the registers (R) before program execution.
 This eliminates the need for special registers and allows for uniform register access.
 
-|OPCODE|Mnemonic|Pseudocode                                                                 |
-|------|--------|---------------------------------------------------------------------------|
-|000   |ADD     |register[RESULT] = register[FIRST] + register[SECOND]                      |
-|001   |SUB     |register[RESULT] = register[FIRST] - register[SECOND]                      |
-|010   |MUL     |register[RESULT] = register[FIRST] * register[SECOND]                      |
-|011   |DIV     |register[RESULT] = register[FIRST] / register[SECOND]                      |
-|100   |MAX     |register[RESULT] = max(register[FIRST], register[SECOND])                  |
-|101   |MIN     |register[RESULT] = min(register[FIRST], register[SECOND])                  |
-|110   |MIX     |register[RESULT] = mix(register[RESULT], register[FIRST], register[SECOND])|
-|111   |SIG     |register[RESULT] = sig(register[FIRST], register[SECOND])                  |
+|OPCODE|Mnemonic|Pseudocode                                                  |
+|------|--------|------------------------------------------------------------|
+|00    |ADD     |R[RESULT] = WMOV(R[RESULT], R[WEIGHT], R[FIRST] + R[SECOND])|
+|01    |SUB     |R[RESULT] = WMOV(R[RESULT], R[WEIGHT], R[FIRST] - R[SECOND])|
+|10    |MUL     |R[RESULT] = WMOV(R[RESULT], R[WEIGHT], R[FIRST] * R[SECOND])|
+|11    |DIV     |R[RESULT] = WMOV(R[RESULT], R[WEIGHT], R[FIRST] / R[SECOND])|
 
 ```
-mix(x, y, w) {
-  if w >= 1 {
-    return y
-  }
-  if w <= 0 {
-    return x
-  }
-  return (1 - w) * x + w * y
-}
-```
-```
-sig(x, y) {
-  return 1 / (1 + exp(x - y))
-}
+WMOV(dst, w, src):
+    if w <= 0:
+        return dst
+    if w >= 1:
+        return src
+    return (1 - w) * dst + w * src 
 ```
 
 # Finches Genetic Algorithm (GA)
